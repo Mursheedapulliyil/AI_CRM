@@ -1,0 +1,14 @@
+#updated 10/11/2026
+
+
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary
+pydantic
+python-dotenv
+argon2-cffi
+PyJWT
+python-multipart
+pydantic-settings
+alembic

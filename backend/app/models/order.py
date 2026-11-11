@@ -1,10 +1,8 @@
-import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -23,17 +21,17 @@ class Order(Base):
         Index("ix_orders_customer_created", "customer_id", text("created_at DESC")),
     )
 
-    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     order_number: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
-    customer_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("customers.customer_id"), nullable=False
+    customer_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("customers.customer_id"), nullable=False
     )
-    lead_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("leads.lead_id"))
-    billing_address_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("customer_addresses.address_id")
+    lead_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("leads.lead_id"))
+    billing_address_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("customer_addresses.address_id")
     )
-    shipping_address_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("customer_addresses.address_id")
+    shipping_address_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("customer_addresses.address_id")
     )
     order_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     order_status: Mapped[str] = mapped_column(
@@ -60,12 +58,12 @@ class OrderItem(Base):
         CheckConstraint("line_total >= 0", name="ck_order_items_line_total"),
     )
 
-    order_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    order_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("orders.order_id"), nullable=False, index=True
+    order_item_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("orders.order_id"), nullable=False, index=True
     )
-    product_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("products.product_id"), nullable=False
+    variant_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("product_variants.variant_id"), nullable=False
     )
     product_name_snapshot: Mapped[str] = mapped_column(String(200), nullable=False)
     sku_snapshot: Mapped[str] = mapped_column(String(60), nullable=False)
@@ -74,3 +72,21 @@ class OrderItem(Base):
     discount_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0, server_default="0")
     tax_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0, server_default="0")
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+
+
+class OrderStatusHistory(Base):
+    __tablename__ = "order_status_history"
+    __table_args__ = (
+        Index("ix_order_status_history_order_created", "order_id", "created_at"),
+    )
+
+    history_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(Integer, ForeignKey("orders.order_id"), nullable=False)
+    previous_status: Mapped[Optional[str]] = mapped_column(String(30))
+    new_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    changed_by_staff_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("staff_users.staff_id")
+    )
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+

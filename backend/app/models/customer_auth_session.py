@@ -1,9 +1,7 @@
-import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Integer, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -15,9 +13,9 @@ class CustomerAuthSession(Base):
         Index("ix_customer_auth_sessions_customer_expires", "customer_id", "expires_at"),
     )
 
-    session_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    customer_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("customers.customer_id"), nullable=False
+    session_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    customer_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("customers.customer_id"), nullable=False
     )
     session_token_hash: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     authentication_method: Mapped[str] = mapped_column(String(30), nullable=False)

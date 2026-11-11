@@ -1,5 +1,5 @@
 from functools import lru_cache
-
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -16,8 +16,7 @@ class Settings(BaseSettings):
     db_name: str
     db_user: str
     db_password: str
-
-    secret_key: str =""
+    secret_key: str = Field(min_length=32)
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
 

@@ -1,9 +1,7 @@
-import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Integer, Boolean, CheckConstraint, DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -15,9 +13,9 @@ class CustomerAddress(Base):
         CheckConstraint("address_type IN ('BILLING','SHIPPING')", name="ck_customer_addresses_type"),
     )
 
-    address_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    customer_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("customers.customer_id"), nullable=False, index=True
+    address_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    customer_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("customers.customer_id"), nullable=False, index=True
     )
     address_type: Mapped[str] = mapped_column(String(20), nullable=False)
     address_line1: Mapped[str] = mapped_column(String(200), nullable=False)

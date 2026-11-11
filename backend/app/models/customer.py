@@ -1,9 +1,7 @@
-import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, String, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Integer, Boolean, CheckConstraint, DateTime, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -16,7 +14,7 @@ class Customer(Base):
         CheckConstraint("customer_status IN ('ACTIVE','INACTIVE','BLOCKED')", name="ck_customers_status"),
     )
 
-    customer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    customer_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     customer_number: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
     first_name: Mapped[str] = mapped_column(String(80), nullable=False)
     last_name: Mapped[Optional[str]] = mapped_column(String(80))

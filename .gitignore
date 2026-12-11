@@ -1,0 +1,28 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+env/
+venv/
+.venv/
+crm_env/
+__pycache__/
+*.pyc
+.pytest_cache/
+docs/
+
+# editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# logs
+*.log
+
+# frontend (later)
+node_modules/
+.next/
+dist/

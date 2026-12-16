@@ -15,6 +15,10 @@ def get_by_email(db: Session, email: str) -> Optional[StaffUser]:
     return db.scalar(select(StaffUser).where(StaffUser.email == email))
 
 
+def list_all(db: Session) -> list[StaffUser]:
+    return list(db.scalars(select(StaffUser).order_by(StaffUser.created_at, StaffUser.full_name)))
+
+
 def add(db: Session, staff: StaffUser) -> StaffUser:
     db.add(staff)
     db.flush()

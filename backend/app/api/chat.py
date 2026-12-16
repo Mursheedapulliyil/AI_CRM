@@ -5,10 +5,18 @@ from fastapi import APIRouter, Query
 
 from app.ai.orchestration import agent
 from app.api.deps import CurrentCustomer, DbSession
-from app.schemas.chat import ChatIn, ChatMessageOut, ChatOut
+from app.core.config import settings
+from app.schemas.chat import ChatIn, ChatMessageOut, ChatOut, WsTicketOut
 from app.schemas.common import Page
+from app.services import ws_ticket_service
 
 router = APIRouter(prefix="/chat", tags=["AI Assistant"])
+
+
+@router.post("/ws-ticket", response_model=WsTicketOut)
+def live_chat_ticket(customer: CurrentCustomer):
+    """Step 1 of the live chat: get a one-time pass, then open the WebSocket at /ws/chat?ticket=<pass> within a few seconds."""
+    return WsTicketOut(ticket=ws_ticket_service.issue(customer.customer_id), expires_in=settings.ws_ticket_seconds)
 
 
 @router.post("/messages", response_model=ChatOut)

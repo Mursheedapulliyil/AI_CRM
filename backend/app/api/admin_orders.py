@@ -1,10 +1,10 @@
 import uuid
-"""Order management for staff (ADMIN and SUPPORT)."""
+"""Orders for staff. Every staff role can look; only ADMIN and SUPPORT can change the status."""
 from typing import Optional
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import CurrentStaff, DbSession
+from app.api.deps import CurrentStaff, DbSession, OrderStaff
 from app.schemas.common import Page
 from app.schemas.order import AdminOrderDetail, AdminOrderSummary, OrderStatus, StatusChangeIn
 from app.services import order_service
@@ -31,6 +31,6 @@ def get_order(order_id: uuid.UUID, staff: CurrentStaff, db: DbSession):
 
 
 @router.post("/{order_id}/status", response_model=AdminOrderDetail)
-def change_status(order_id: uuid.UUID, body: StatusChangeIn, staff: CurrentStaff, db: DbSession):
-    """Moves the order along: CONFIRMED -> PROCESSING -> SHIPPED -> COMPLETED, or CANCELLED."""
+def change_status(order_id: uuid.UUID, body: StatusChangeIn, staff: OrderStaff, db: DbSession):
+    """Moves the order along: CONFIRMED -> PROCESSING -> SHIPPED -> COMPLETED, or CANCELLED. Admin and Support only (Sales can look)."""
     return order_service.change_status(db, order_id, body.new_status, body.note, staff.staff_id)

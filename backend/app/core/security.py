@@ -44,6 +44,25 @@ def create_access_token(subject_id: uuid.UUID, token_type: str, role: Optional[s
     return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
 
 
+WS_TICKET_TYPE = "ws_chat"
+
+
+def create_ws_ticket(customer_id: uuid.UUID) -> str:
+    """A very short-lived, single-use pass for opening the live chat connection.
+
+    It has its own token type, so it can never be used as a normal login token (and a login token cannot open the chat).
+    The `jti` is a random id the server remembers once used, so the same ticket cannot be replayed."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(customer_id),
+        "typ": WS_TICKET_TYPE,
+        "jti": uuid.uuid4().hex,
+        "iat": now,
+        "exp": now + timedelta(seconds=settings.ws_ticket_seconds),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+
+
 def decode_access_token(token: str) -> dict[str, Any]:
     """Raises jwt.PyJWTError if the token is invalid, expired or tampered with."""
     return jwt.decode(

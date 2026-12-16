@@ -1,5 +1,5 @@
 import uuid
-"""Admin catalog management. Staff (ADMIN or SUPPORT) can read; only ADMIN can change."""
+"""Admin catalog management. Any staff role can read; only ADMIN can change."""
 from typing import Optional
 
 from fastapi import APIRouter, Query, Response, status

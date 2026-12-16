@@ -15,8 +15,8 @@ that does all of that through a strict, audited set of tools.
 | After-sales | Invoices, purchased products, per-unit warranty with a coverage check |
 | Support | Tickets with status history, replies, staff-only notes |
 | Leads | Customer interest capture, staff follow-up, automatic conversion when the customer orders |
-| AI assistant | `POST /chat/messages`: 16 tools, confirmation before ordering, payment verified from the database, full audit log. Model is selectable in `.env`: `mock` (no key), `gemini` (tested live) or `anthropic` (Claude) |
-| Quality | 46 pytest tests on a throwaway database; docs in [docs/](docs/README.md) |
+| AI assistant | `POST /chat/messages`: 17 tools, confirmation before ordering, payment verified from the database, full audit log. Model is selectable in `.env`: `mock` (no key), `gemini` (tested live) or `anthropic` (Claude) |
+| Quality | 72 pytest tests on a throwaway database; docs in [docs/](docs/README.md) |
 
 Not built yet: real LLM provider, storefront (Next.js), admin panel (React), shipping/tax/email/legal pages, production hardening.
 

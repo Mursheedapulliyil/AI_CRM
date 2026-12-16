@@ -18,8 +18,9 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app.ai.tools.definitions import (
-    TOOLS, AddToCartArgs, CheckWarrantyArgs, CreateTicketArgs, GetProductDetailsArgs, ListTicketsArgs, NoArgs, OrderNumberArgs,
-    PrepareOrderArgs, SaveInterestArgs, SearchProductsArgs, TicketNumberArgs,
+    TOOLS, AddToCartArgs, CheckWarrantyArgs, CompareProductsArgs, CreateTicketArgs, GetProductDetailsArgs, ListOrdersArgs,
+    ListTicketsArgs, NoArgs, OrderNumberArgs, PrepareOrderArgs, RecommendProductsArgs, SaveInterestArgs, SearchProductsArgs,
+    TicketNumberArgs,
 )
 from app.core.exceptions import (
     AppError, AuthenticationError, ConflictError, InvalidRequestError, NotFoundError, PermissionDeniedError,
@@ -30,10 +31,11 @@ from app.models.customer import Customer
 from app.repositories import address_repo, invoice_repo, product_repo
 from app.schemas.lead import LeadCreate
 from app.schemas.order import CheckoutIn
+from app.schemas.recommendation import Budget, CompareIn, Constraints, Preferences, RecommendationIn
 from app.schemas.ticket import TicketCreate
 from app.services import (
     address_service, cart_service, invoice_service, lead_service, order_service, payment_service, product_service,
-    purchase_service, ticket_service,
+    purchase_service, recommendation_service, ticket_service,
 )
 
 log = logging.getLogger(__name__)
@@ -65,6 +67,54 @@ def _search_products(ctx: ToolContext, a: SearchProductsArgs) -> dict:
              "currency": p.currency_code, "in_stock": p.in_stock}
             for p in page.items
         ],
+    }
+
+
+def _recommend_products(ctx: ToolContext, a: RecommendProductsArgs) -> dict:
+    try:
+        budget = Budget(min=a.min_price or 0, max=a.max_price) if (a.min_price is not None or a.max_price is not None) else None
+        request = RecommendationIn(
+            use_case=a.use_case, budget=budget, limit=a.limit,
+            preferences=Preferences(minimum_ram_gb=a.minimum_ram_gb, preferred_storage_gb=a.preferred_storage_gb, gpu_required=a.gpu_required),
+            constraints=Constraints(must_be_in_stock=a.in_stock_only),
+        )
+    except ValidationError:
+        raise InvalidRequestError("The minimum price is higher than the maximum price. Ask the customer for a sensible budget.")
+    data = recommendation_service.recommend(ctx.db, request)
+    result = {
+        "use_case": data.use_case, "rules_version": data.criteria_version, "products_checked": data.considered,
+        "recommendations": [
+            {"slug": r.slug, "name": r.name, "brand": r.brand, "price": str(r.unit_price), "currency": r.currency,
+             "availability": r.availability, "score": r.score, "match_level": r.match_level,
+             "matched": r.matched_criteria, "trade_offs": r.trade_offs, "not_listed": r.missing_information}
+            for r in data.recommendations
+        ],
+    }
+    if data.recommendations:
+        result["next_step"] = ("Explain these results in your own words, best first, using only what is listed here. "
+                               "The scores come from the shop's fixed rules. Never add specifications that are not listed.")
+    else:
+        result["next_step"] = ("Nothing matched. Say so plainly. Offer to widen the budget or relax a requirement, or look with "
+                               "search_products. If they want to decide later, use save_interest.")
+    return result
+
+
+def _compare_products(ctx: ToolContext, a: CompareProductsArgs) -> dict:
+    ids = []
+    for slug in a.slugs:
+        product = product_repo.get_by_slug(ctx.db, slug)
+        if product is None or not product.is_active:
+            raise NotFoundError(f"The product '{slug}' was not found. Use slugs from search_products or recommend_products.")
+        ids.append(product.product_id)
+    data = recommendation_service.compare(ctx.db, CompareIn(product_ids=ids, criteria=a.criteria))
+    return {
+        "criteria": data.criteria,
+        "products": [
+            {"slug": p.slug, "name": p.name, "brand": p.brand, "price": str(p.unit_price), "currency": p.currency,
+             "availability": p.availability, "specifications": p.specifications}
+            for p in data.products
+        ],
+        "next_step": "Compare using only these values. A null value means the shop has not recorded it: say 'not listed', never guess.",
     }
 
 
@@ -190,6 +240,16 @@ def _get_payment_link(ctx: ToolContext, a: OrderNumberArgs) -> dict:
     return {"order_number": link.order_number, "payment_url": link.payment_url, "expires_at": link.expires_at.isoformat()}
 
 
+def _list_my_orders(ctx: ToolContext, a: ListOrdersArgs) -> dict:
+    page = order_service.my_orders(ctx.db, ctx.customer.customer_id, 1, a.limit)  # the customer id comes from the login
+    return {"total_orders": page.total, "orders": [
+        {"order_number": o.order_number, "order_date": o.order_date.date().isoformat(), "order_status": o.order_status,
+         "payment_status": o.payment_status, "payment_method": o.payment_method, "item_count": o.item_count,
+         "grand_total": str(o.grand_total), "currency": o.currency_code}
+        for o in page.items
+    ]}
+
+
 def _check_payment_status(ctx: ToolContext, a: OrderNumberArgs) -> dict:
     order = order_service.my_order(ctx.db, ctx.customer.customer_id, a.order_number)
     invoice = invoice_repo.get_owned_for_order(ctx.db, ctx.customer.customer_id, a.order_number)
@@ -264,10 +324,11 @@ def _get_ticket_status(ctx: ToolContext, a: TicketNumberArgs) -> dict:
 
 
 HANDLERS: dict[str, Callable[[ToolContext, Any], dict]] = {
-    "search_products": _search_products, "get_product_details": _get_product_details, "save_interest": _save_interest,
+    "search_products": _search_products, "recommend_products": _recommend_products, "compare_products": _compare_products,
+    "get_product_details": _get_product_details, "save_interest": _save_interest,
     "add_to_cart": _add_to_cart,
     "view_cart": _view_cart, "list_my_addresses": _list_my_addresses, "prepare_order": _prepare_order,
-    "place_order": _place_order, "get_payment_link": _get_payment_link, "check_payment_status": _check_payment_status,
+    "place_order": _place_order, "list_my_orders": _list_my_orders, "get_payment_link": _get_payment_link, "check_payment_status": _check_payment_status,
     "get_invoice": _get_invoice, "list_my_purchases": _list_my_purchases, "check_warranty": _check_warranty,
     "create_support_ticket": _create_support_ticket, "list_my_tickets": _list_my_tickets,
     "get_ticket_status": _get_ticket_status,

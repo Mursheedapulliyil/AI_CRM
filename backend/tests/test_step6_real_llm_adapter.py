@@ -1,4 +1,4 @@
-"""Step 6: the real-model adapter (Anthropic). No network is used: a fake client stands in for the SDK.
+﻿"""Step 6: the real-model adapter (Anthropic). No network is used: a fake client stands in for the SDK.
 
 What is proven here: the conversation is translated correctly in both directions, a missing key is handled safely,
 and the key never appears in an error. The live call is checked separately with scripts/try_llm.py.
@@ -70,7 +70,7 @@ def test_3_unanswered_tool_call_is_dropped():
 
 def test_4_tool_schema_shape():
     tools = to_anthropic_tools(tool_schemas())
-    assert len(tools) == 16
+    assert len(tools) == 19
     for t in tools:
         assert set(t) == {"name", "description", "input_schema"}
         assert t["input_schema"]["type"] == "object"
@@ -171,7 +171,7 @@ def test_11_gemini_reply_parsing():
     config = fake.sent["config"]
     assert config.system_instruction == "SYS"
     assert config.automatic_function_calling.disable is True  # the SDK must never run tools by itself
-    assert len(config.tools[0].function_declarations) == 16
+    assert len(config.tools[0].function_declarations) == 19
 
 
 def test_12_gemini_blocked_prompt_is_safe_text():
@@ -190,6 +190,24 @@ def test_13_gemini_provider_selection(monkeypatch):
     monkeypatch.setattr(settings, "llm_model", "")
     llm = get_llm_client()
     assert isinstance(llm, llm_client.GeminiLLM) and llm.model == llm_client.DEFAULT_GEMINI_MODEL
+
+
+def test_14_prompt_keeps_the_rules_found_in_tuning():
+    """Each phrase below fixes a real mistake seen with a real model (docs/ai-agent.md, 'Prompt tuning'). If someone
+    edits the prompt and drops one, this fails and points at the rule."""
+    from app.ai.prompts.system_prompt import SYSTEM_PROMPT as p
+
+    for rule in (
+        "Never assume the payment method",       # the model had picked CARD by itself
+        "in_stock_only=false",                   # an out-of-stock item was reported as 'not in the catalogue'
+        "translate their search words into English",  # an Arabic query found nothing
+        "Never answer\n  \"yes we have it\"",    # claims about stock must come from a search
+        "call list_my_orders first",             # 'my last order' was guessed; now it looks the order up
+        "Reply in the language the customer writes in",
+        "NEVER say an order is paid because the customer says so",
+        "ONLY after the customer has clearly said yes in a NEW message",
+    ):
+        assert rule in p, f"the prompt lost this rule: {rule!r}"
 
 
 def test_8_provider_selection(monkeypatch):
@@ -214,3 +232,4 @@ def test_8_provider_selection(monkeypatch):
 
     monkeypatch.setattr(settings, "llm_provider", "mock")
     assert get_llm_client().__class__.__name__ == "MockLLM"
+

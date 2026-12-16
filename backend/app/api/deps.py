@@ -61,6 +61,21 @@ def require_admin(staff: Annotated[StaffUser, Depends(get_current_staff)]) -> St
     return staff
 
 
+def require_roles(*roles: str):
+    """Builds a check that lets only the named roles through (the role is read from the database)."""
+
+    def check(staff: Annotated[StaffUser, Depends(get_current_staff)]) -> StaffUser:
+        if staff.role not in roles:
+            raise PermissionDeniedError("Your role cannot do this")
+        return staff
+
+    return check
+
+
 CurrentCustomer = Annotated[Customer, Depends(get_current_customer)]
-CurrentStaff = Annotated[StaffUser, Depends(get_current_staff)]
+CurrentStaff = Annotated[StaffUser, Depends(get_current_staff)]  # any staff role (reading orders and products)
 CurrentAdmin = Annotated[StaffUser, Depends(require_admin)]
+# Who may do what besides reading: Support handles orders and tickets, Sales handles leads, Admin does everything.
+OrderStaff = Annotated[StaffUser, Depends(require_roles("ADMIN", "SUPPORT"))]
+TicketStaff = Annotated[StaffUser, Depends(require_roles("ADMIN", "SUPPORT"))]
+LeadStaff = Annotated[StaffUser, Depends(require_roles("ADMIN", "SALES"))]

@@ -23,6 +23,11 @@ class ChatOut(BaseModel):
     tools_used: list[ToolUsed] = Field(description="The backend actions the assistant took to answer (useful to show in a demo)")
 
 
+class WsTicketOut(BaseModel):
+    ticket: str = Field(description="One-time pass for opening the live chat connection")
+    expires_in: int = Field(description="Seconds the pass stays valid")
+
+
 class ChatMessageOut(BaseModel):
     role: str = Field(description="user or assistant")
     content: str

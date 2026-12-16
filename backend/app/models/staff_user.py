@@ -13,7 +13,7 @@ class StaffUser(Base):
 
     __tablename__ = "staff_users"
     __table_args__ = (
-        CheckConstraint("role IN ('ADMIN','SUPPORT')", name="ck_staff_users_role"),
+        CheckConstraint("role IN ('ADMIN','SUPPORT','SALES')", name="ck_staff_users_role"),
     )
 
     staff_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

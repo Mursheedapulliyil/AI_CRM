@@ -12,6 +12,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.recommendation import UseCase
 from app.schemas.ticket import TicketCategory, TicketStatus
 
 
@@ -36,6 +37,22 @@ class GetProductDetailsArgs(_Args):
     slug: str = Field(min_length=1, max_length=220, description="The product's slug from search_products")
 
 
+class RecommendProductsArgs(_Args):
+    use_case: UseCase = Field(description="What the customer will use it for")
+    max_price: Optional[Decimal] = Field(default=None, ge=0, description="The customer's budget, if they gave one")
+    min_price: Optional[Decimal] = Field(default=None, ge=0)
+    minimum_ram_gb: Optional[int] = Field(default=None, ge=1, le=1024, description="Only if the customer asked for at least this much RAM")
+    preferred_storage_gb: Optional[int] = Field(default=None, ge=1, le=100000)
+    gpu_required: bool = Field(default=False, description="True only if the customer needs a dedicated graphics card")
+    in_stock_only: bool = True
+    limit: int = Field(default=3, ge=1, le=5)
+
+
+class CompareProductsArgs(_Args):
+    slugs: list[str] = Field(min_length=2, max_length=5, description="2 to 5 product slugs from search_products or recommend_products")
+    criteria: Optional[list[str]] = Field(default=None, max_length=10, description="Specs to compare, e.g. ram_gb, storage_gb, gpu. Leave empty for the usual ones.")
+
+
 class AddToCartArgs(_Args):
     variant_id: uuid.UUID = Field(description="From get_product_details")
     quantity: int = Field(default=1, ge=1, le=50)
@@ -49,6 +66,10 @@ class PrepareOrderArgs(_Args):
 class SaveInterestArgs(_Args):
     product_slug: Optional[str] = Field(default=None, min_length=1, max_length=220, description="Slug of the product they like, from search_products")
     notes: str = Field(min_length=5, max_length=1000, description="What they want, their budget, and that they will decide later - in the customer's words")
+
+
+class ListOrdersArgs(_Args):
+    limit: int = Field(default=5, ge=1, le=10, description="How many of the most recent orders to return")
 
 
 class OrderNumberArgs(_Args):
@@ -86,6 +107,15 @@ _SPECS = [
     ToolSpec("search_products",
              "Search the shop's catalogue by words and/or budget. Use it whenever the customer describes what they want. "
              "Returns names, slugs, starting prices and availability.", SearchProductsArgs),
+    ToolSpec("recommend_products",
+             "Rank LAPTOPS for a use case (machine_learning, programming, office, gaming, graphic_design, video_editing) "
+             "and an optional budget. The shop's fixed rules decide the scores from stored specifications; you only explain "
+             "the result. Use it when the customer asks which laptop to buy or says what they need it for. For other kinds "
+             "of product use search_products.", RecommendProductsArgs),
+    ToolSpec("compare_products",
+             "Show 2 to 5 products side by side with their stored specifications and prices. Use it when the customer "
+             "asks how products differ or which of them is better. A value of null means the shop has not recorded it.",
+             CompareProductsArgs),
     ToolSpec("get_product_details",
              "Get full details of one product: description, specifications and its variants with exact prices and "
              "variant ids. Use it after the customer picks a product, before add_to_cart.", GetProductDetailsArgs),
@@ -105,6 +135,10 @@ _SPECS = [
     ToolSpec("get_payment_link",
              "Get the online payment link for a CARD order the customer has placed. Not for cash-on-delivery orders.",
              OrderNumberArgs),
+    ToolSpec("list_my_orders",
+             "List the customer's own orders, newest first, with order number, date, order status, payment status and "
+             "total. Use it when the customer talks about an order without giving its number ('my last order', 'my order'), "
+             "then use the number from this result.", ListOrdersArgs),
     ToolSpec("check_payment_status",
              "Check the TRUSTED backend record for an order: order status, payment status and invoice number. Use it "
              "whenever the customer says they paid or asks about payment. An order is paid only if payment_status is PAID.",

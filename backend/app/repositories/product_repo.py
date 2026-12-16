@@ -120,6 +120,34 @@ def search(
     return list(rows), int(total or 0)
 
 
+def active_in_categories(db: Session, category_ids: Sequence[uuid.UUID], limit: int = 500) -> list[Product]:
+    """Active products of these categories (for scoring). Capped so one request can never read the whole shop."""
+    stmt = (
+        select(Product).where(Product.is_active.is_(True), Product.category_id.in_(category_ids))
+        .order_by(Product.product_seq).limit(limit)
+    )
+    return list(db.scalars(stmt))
+
+
+def active_by_ids(db: Session, product_ids: Sequence[uuid.UUID]) -> list[Product]:
+    return list(db.scalars(select(Product).where(Product.is_active.is_(True), Product.product_id.in_(product_ids))))
+
+
+def active_variants_by_product(db: Session, product_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[ProductVariant]]:
+    """One query for many products: {product_id: [its active variants, cheapest first]}."""
+    grouped: dict[uuid.UUID, list[ProductVariant]] = {pid: [] for pid in product_ids}
+    if not product_ids:
+        return grouped
+    rows = db.scalars(
+        select(ProductVariant)
+        .where(ProductVariant.product_id.in_(product_ids), ProductVariant.is_active.is_(True))
+        .order_by(ProductVariant.unit_price, ProductVariant.sku)
+    )
+    for variant in rows:
+        grouped[variant.product_id].append(variant)
+    return grouped
+
+
 # ---------------------------------------------------------------- variants
 def get_variant(db: Session, variant_id: uuid.UUID) -> Optional[ProductVariant]:
     return db.get(ProductVariant, variant_id)

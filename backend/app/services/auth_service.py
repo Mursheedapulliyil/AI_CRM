@@ -1,11 +1,12 @@
 import secrets
+import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.exceptions import AuthenticationError, ConflictError, PermissionDeniedError
+from app.core.exceptions import AuthenticationError, ConflictError, NotFoundError, PermissionDeniedError
 from app.core.security import (
     create_access_token,
     hash_password,
@@ -15,7 +16,7 @@ from app.core.security import (
 from app.models.customer import Customer
 from app.models.staff_user import StaffUser
 from app.repositories import customer_repo, staff_repo
-from app.schemas.auth import CustomerRegister, StaffCreate, TokenOut
+from app.schemas.auth import CustomerRegister, StaffCreate, StaffUpdate, TokenOut
 
 _WRONG_CREDENTIALS = "Incorrect email or password"
 
@@ -86,6 +87,34 @@ def create_staff(db: Session, data: StaffCreate) -> StaffUser:
     except IntegrityError:
         db.rollback()
         raise ConflictError("A staff account with this email already exists")
+    db.refresh(staff)
+    return staff
+
+
+def list_staff(db: Session) -> list[StaffUser]:
+    return staff_repo.list_all(db)
+
+
+def update_staff(db: Session, admin: StaffUser, staff_id: uuid.UUID, data: StaffUpdate) -> StaffUser:
+    """Admin changes a colleague. An admin cannot demote or disable THEMSELVES, so the shop always keeps an active admin
+    (the one doing the change is an active admin, and they cannot remove their own access)."""
+    staff = staff_repo.get_by_id(db, staff_id)
+    if staff is None:
+        raise NotFoundError("Staff account not found")
+    if staff.staff_id == admin.staff_id:
+        if data.role is not None and data.role != staff.role:
+            raise ConflictError("You cannot change your own role. Ask another admin.")
+        if data.is_active is False:
+            raise ConflictError("You cannot disable your own account. Ask another admin.")
+    if data.full_name is not None:
+        staff.full_name = data.full_name.strip()
+    if data.role is not None:
+        staff.role = data.role
+    if data.is_active is not None:
+        staff.is_active = data.is_active
+    if data.new_password is not None:
+        staff.password_hash = hash_password(data.new_password)
+    db.commit()
     db.refresh(staff)
     return staff
 
